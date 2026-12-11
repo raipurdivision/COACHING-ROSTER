@@ -87,6 +87,7 @@
   .footer-actions .b-reset { background:#5f6b7a; }
   .footer-actions .b-reset:hover { background:#454f5c; }
   .sign { display:flex; margin-top:32px; justify-content:flex-end; font-size:14px; font-weight:600; }
+  .sign input.req-err { border:2px solid #d32f2f; outline:none; box-shadow:0 0 0 3px rgba(211,47,47,.25); }
   .sign input { margin-left:6px; padding:6px 8px; border:1px solid var(--line); border-radius:6px; font-size:14px; min-width:220px; }
   .note { font-size:12px; color:#667; margin-top:10px; text-align:center; }
 
@@ -740,7 +741,7 @@
     <div id="dupMsg" role="alert" hidden></div>
 
     <div class="sign">
-      <label>Prepared by: <input type="text" id="rBy" placeholder="Name"></label>
+      <label>Prepared by: <input type="text" id="rBy" placeholder="Name" oninput="this.classList.remove('req-err')"></label>
     </div>
     <div class="submit-area">
       <button class="b-submit" id="submitBtn" onclick="submitToSheet()">Submit to Google Sheet</button>
@@ -1468,7 +1469,11 @@ function generatePDF() {
   doc.setFont("helvetica", "normal");
   doc.text("Prepared by: " + (d.by || "____________________"), pageW - M, y, { align: "right" });
 
-  doc.save("train_roster_" + (d.date || "export") + ".pdf");
+  // file name = selected roster name (as shown in the dropdown) + date, e.g. "DDM LINK (DURG) 12-12-2026.pdf"
+  const rName = (d.lobby ? rLobby.options[rLobby.selectedIndex].text : "ROSTER").replace(/[\\\/:*?"<>|]+/g, "-").replace(/\s+/g, " ").trim();
+  const fd = (d.date || "").split("-");
+  const fDate = fd.length === 3 ? fd[2] + "-" + fd[1] + "-" + fd[0] : "export";
+  doc.save(rName + " " + fDate + ".pdf");
 }
 
 /* ---------- MEMU auto-fill (Train No, T.O, Working Station) ---------- */
@@ -1879,6 +1884,13 @@ async function submitToSheet() {
   lockRoster();
   if (rLobby.value === "DURG MAIL/EXP (ELECTRIC)") { showMsg("err", "NOT IN USE"); return; }
   const btn = document.getElementById("submitBtn");
+  const byBox = document.getElementById("rBy");
+  if (!byBox.value.trim()) {
+    byBox.classList.add("req-err");
+    byBox.focus();
+    showMsg("err", "First fill report prepared by");
+    return;
+  }
   const d = collect();
   let rows = d.rows.filter(r => FIELDS.some(f => (r[f] || "").trim()));
   const hasExtra = ["rest","onHand","casualty","reason","lpMail"].some(k => (d[k] || "").trim());
